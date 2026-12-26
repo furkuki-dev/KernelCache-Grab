@@ -4,7 +4,13 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -12,78 +18,57 @@ permissions:
 jobs:
   build:
     name: Build IPA
+    # macos-13 often shorter queue than arm64 latest on free tier
     runs-on: macos-13
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache third_party
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: deps-v2-${{ runner.os }}
+          restore-keys: deps-v2-
+
       - name: Fetch dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p third_party
-          git clone --depth 1 https://github.com/alfiecg24/libgrabkernel2.git third_party/libgrabkernel2
-          git clone --depth 1 https://github.com/dhinakg/partial.git third_party/partial
-          find third_party -name '*.m' -o -name '*.h' | head -40
+          git clone --depth 1 --single-branch https://github.com/alfiecg24/libgrabkernel2.git third_party/libgrabkernel2
+          git clone --depth 1 --single-branch https://github.com/dhinakg/partial.git third_party/partial
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-path
-
-      - name: Build app bundle
+      - name: Build + package IPA
         run: |
           set -euo pipefail
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           MIN=15.0
           OUT="$RUNNER_TEMP/build"
           APP="$OUT/KernelCacheGrab.app"
-          mkdir -p "$APP"
+          mkdir -p "$APP" "$OUT"
 
-          IFLAGS=(
-            -isysroot "$SDK"
-            -miphoneos-version-min=$MIN
-            -fobjc-arc
-            -fmodules
-            -ISources
-            -IKernelCacheApp
-            -Ithird_party/libgrabkernel2/include
-            -Ithird_party/partial/include
-            -F "$SDK/System/Library/Frameworks"
-          )
+          IFLAGS=(-isysroot "$SDK" -miphoneos-version-min=$MIN -fobjc-arc -O2
+            -ISources -IKernelCacheApp
+            -Ithird_party/libgrabkernel2/include -Ithird_party/partial/include)
 
           OBJS=()
-          # ObjC sources
-          for src in \
-            Sources/kernelcache.m \
-            third_party/libgrabkernel2/src/*.m \
-            third_party/partial/src/*.m
-          do
+          for src in Sources/kernelcache.m third_party/libgrabkernel2/src/*.m third_party/partial/src/*.m; do
             [ -f "$src" ] || continue
             obj="$OUT/$(basename "$src" .m).o"
-            echo "CC $src"
-            xcrun -sdk iphoneos clang -arch arm64 "${IFLAGS[@]}" -c "$src" -o "$obj"
+            xcrun -sdk iphoneos clang -arch arm64 "${IFLAGS[@]}" -c "$src" -o "$obj" &
             OBJS+=("$obj")
           done
+          wait
 
-          # Swift
-          echo "SWIFT KernelCacheApp"
           xcrun -sdk iphoneos swiftc -arch arm64 \
             -target arm64-apple-ios$MIN \
             -sdk "$SDK" \
+            -O \
             -import-objc-header KernelCacheApp/Bridging-Header.h \
             -I Sources -I third_party/libgrabkernel2/include -I third_party/partial/include \
-            -parse-as-library \
-            -emit-object \
-            -module-name KernelCacheGrab \
-            -o "$OUT/KernelCacheApp.o" \
-            KernelCacheApp/KernelCacheApp.swift \
-            KernelCacheApp/KernelCacheView.swift \
-            || xcrun -sdk iphoneos swiftc -arch arm64 \
-            -target arm64-apple-ios$MIN \
-            -sdk "$SDK" \
-            -import-objc-header KernelCacheApp/Bridging-Header.h \
-            -I Sources -I third_party/libgrabkernel2/include \
             -emit-executable \
             -o "$APP/KernelCacheGrab" \
             KernelCacheApp/KernelCacheApp.swift \
@@ -91,25 +76,9 @@ jobs:
             "${OBJS[@]}" \
             -framework Foundation -framework UIKit -framework SwiftUI -lz
 
-          if [ ! -f "$APP/KernelCacheGrab" ]; then
-            xcrun -sdk iphoneos clang -arch arm64 \
-              -isysroot "$SDK" -miphoneos-version-min=$MIN \
-              -o "$APP/KernelCacheGrab" \
-              "$OUT/KernelCacheApp.o" "${OBJS[@]}" \
-              -framework Foundation -framework UIKit -framework SwiftUI -lz \
-              -rpath /usr/lib/swift -L /usr/lib/swift
-          fi
-
           cp KernelCacheApp/Info.plist "$APP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable KernelCacheGrab" "$APP/Info.plist" || true
           chmod +x "$APP/KernelCacheGrab"
-          echo "Built:" && ls -la "$APP"
 
-      - name: Package IPA
-        run: |
-          set -euo pipefail
-          APP="$RUNNER_TEMP/build/KernelCacheGrab.app"
-          test -d "$APP"
           STAGE="$RUNNER_TEMP/ipa"
           mkdir -p "$STAGE/Payload"
           cp -R "$APP" "$STAGE/Payload/"
@@ -120,18 +89,15 @@ jobs:
         with:
           name: KernelCacheGrab-IPA
           path: ${{ runner.temp }}/KernelCacheGrab.ipa
-          retention-days: 14
+          retention-days: 7
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
-          name: KernelCacheGrab ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
-          body: |
-            Working IPA: libgrabkernel2 + partial linked.
-            Live Container / TrollStore / signer.
-            Needs network for CDN download.
+          tag_name: build-${{ github.run_number }}
+          name: KernelCacheGrab build-${{ github.run_number }}
           files: ${{ runner.temp }}/KernelCacheGrab.ipa
-          generate_release_notes: true
+          generate_release_notes: false
+          body: "IPA ready. Live Container / TrollStore / signer. Network required on device."
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
