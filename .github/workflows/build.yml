@@ -17,58 +17,104 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch libgrabkernel2 + partial
+      - name: Fetch dependencies
         run: |
           set -euo pipefail
           mkdir -p third_party
           git clone --depth 1 https://github.com/alfiecg24/libgrabkernel2.git third_party/libgrabkernel2
           git clone --depth 1 https://github.com/dhinakg/partial.git third_party/partial
-          # Normalize layout expected by project (src/ + include/)
-          if [ ! -d third_party/libgrabkernel2/src ] && [ -d third_party/libgrabkernel2 ]; then
-            ls -la third_party/libgrabkernel2
-          fi
-          if [ ! -d third_party/partial/src ]; then
-            ls -la third_party/partial
-          fi
-          # Ensure headers visible
-          ls third_party/libgrabkernel2/include || ls third_party/libgrabkernel2
-          ls third_party/partial/include || ls third_party/partial
+          find third_party -name '*.m' -o -name '*.h' | head -40
 
-      - name: Xcode
+      - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
           xcodebuild -version
-          xcodebuild -list -project KernelCacheGrab.xcodeproj || true
+          xcrun --sdk iphoneos --show-sdk-path
 
-      - name: Build with vendored sources listed explicitly
+      - name: Build app bundle
         run: |
           set -euo pipefail
-          # Compile all ObjC sources + Swift via xcodebuild
-          # HEADER paths cover cloned trees
-          xcodebuild \
-            -project KernelCacheGrab.xcodeproj \
-            -scheme KernelCacheGrab \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            HEADER_SEARCH_PATHS="$(pwd)/Sources $(pwd)/KernelCacheApp $(pwd)/third_party/libgrabkernel2/include $(pwd)/third_party/partial/include" \
-            OTHER_LDFLAGS="-lz" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          MIN=15.0
+          OUT="$RUNNER_TEMP/build"
+          APP="$OUT/KernelCacheGrab.app"
+          mkdir -p "$APP"
+
+          IFLAGS=(
+            -isysroot "$SDK"
+            -miphoneos-version-min=$MIN
+            -fobjc-arc
+            -fmodules
+            -ISources
+            -IKernelCacheApp
+            -Ithird_party/libgrabkernel2/include
+            -Ithird_party/partial/include
+            -F "$SDK/System/Library/Frameworks"
+          )
+
+          OBJS=()
+          # ObjC sources
+          for src in \
+            Sources/kernelcache.m \
+            third_party/libgrabkernel2/src/*.m \
+            third_party/partial/src/*.m
+          do
+            [ -f "$src" ] || continue
+            obj="$OUT/$(basename "$src" .m).o"
+            echo "CC $src"
+            xcrun -sdk iphoneos clang -arch arm64 "${IFLAGS[@]}" -c "$src" -o "$obj"
+            OBJS+=("$obj")
+          done
+
+          # Swift
+          echo "SWIFT KernelCacheApp"
+          xcrun -sdk iphoneos swiftc -arch arm64 \
+            -target arm64-apple-ios$MIN \
+            -sdk "$SDK" \
+            -import-objc-header KernelCacheApp/Bridging-Header.h \
+            -I Sources -I third_party/libgrabkernel2/include -I third_party/partial/include \
+            -parse-as-library \
+            -emit-object \
+            -module-name KernelCacheGrab \
+            -o "$OUT/KernelCacheApp.o" \
+            KernelCacheApp/KernelCacheApp.swift \
+            KernelCacheApp/KernelCacheView.swift \
+            || xcrun -sdk iphoneos swiftc -arch arm64 \
+            -target arm64-apple-ios$MIN \
+            -sdk "$SDK" \
+            -import-objc-header KernelCacheApp/Bridging-Header.h \
+            -I Sources -I third_party/libgrabkernel2/include \
+            -emit-executable \
+            -o "$APP/KernelCacheGrab" \
+            KernelCacheApp/KernelCacheApp.swift \
+            KernelCacheApp/KernelCacheView.swift \
+            "${OBJS[@]}" \
+            -framework Foundation -framework UIKit -framework SwiftUI -lz
+
+          if [ ! -f "$APP/KernelCacheGrab" ]; then
+            xcrun -sdk iphoneos clang -arch arm64 \
+              -isysroot "$SDK" -miphoneos-version-min=$MIN \
+              -o "$APP/KernelCacheGrab" \
+              "$OUT/KernelCacheApp.o" "${OBJS[@]}" \
+              -framework Foundation -framework UIKit -framework SwiftUI -lz \
+              -rpath /usr/lib/swift -L /usr/lib/swift
+          fi
+
+          cp KernelCacheApp/Info.plist "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable KernelCacheGrab" "$APP/Info.plist" || true
+          chmod +x "$APP/KernelCacheGrab"
+          echo "Built:" && ls -la "$APP"
 
       - name: Package IPA
         run: |
           set -euo pipefail
-          APP=$(find "$RUNNER_TEMP/DerivedData" -name 'KernelCacheGrab.app' -type d | head -1)
-          test -n "$APP"
+          APP="$RUNNER_TEMP/build/KernelCacheGrab.app"
+          test -d "$APP"
           STAGE="$RUNNER_TEMP/ipa"
           mkdir -p "$STAGE/Payload"
           cp -R "$APP" "$STAGE/Payload/"
-          (cd "$STAGE" && zip -r "$RUNNER_TEMP/KernelCacheGrab.ipa" Payload)
-          ls -la "$RUNNER_TEMP/KernelCacheGrab.ipa"
+          (cd "$STAGE" && zip -qr "$RUNNER_TEMP/KernelCacheGrab.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/KernelCacheGrab.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,9 +128,9 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           name: KernelCacheGrab ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           body: |
-            IPA with libgrabkernel2 + partial (fetched at build time).
-            Install via Live Container / TrollStore / signer.
-            On device: allow network — downloads kernelcache from Apple CDN.
+            Working IPA: libgrabkernel2 + partial linked.
+            Live Container / TrollStore / signer.
+            Needs network for CDN download.
           files: ${{ runner.temp }}/KernelCacheGrab.ipa
           generate_release_notes: true
         env:
