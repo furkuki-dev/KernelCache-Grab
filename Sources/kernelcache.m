@@ -1,8 +1,6 @@
 #import "kernelcache.h"
 #import <sys/sysctl.h>
-
-__attribute__((weak)) bool grab_kernelcache(NSString *outPath);
-__attribute__((weak)) bool grab_kernelcache_for_build_number(NSString *build, NSString *outPath);
+#import "grabkernel.h"
 
 static NSString *sysctl_str(const char *name) {
     size_t size = 0;
@@ -39,14 +37,11 @@ NSString *kc_auto_fetch_kernelcache(void) {
         NSLog(@"[KC] cache hit %@", existing);
         return existing;
     }
-    if (!grab_kernelcache && !grab_kernelcache_for_build_number) {
-        NSLog(@"[KC] libgrabkernel2 not linked");
-        return nil;
-    }
     NSString *outPath = [cachesDir() stringByAppendingPathComponent:@"kernelcache"];
     NSLog(@"[KC] downloading for %@ / %@", kc_current_machine(), kc_current_build());
-    if (grab_kernelcache && grab_kernelcache(outPath)) return outPath;
-    if (grab_kernelcache_for_build_number &&
-        grab_kernelcache_for_build_number(kc_current_build(), outPath)) return outPath;
+    if (grab_kernelcache(outPath)) return outPath;
+    if (grab_kernelcache_for_build_number(kc_current_build(), outPath)) return outPath;
+    if (grab_kernelcache_for(nil, kc_current_build(), kc_current_machine(), nil, outPath)) return outPath;
+    NSLog(@"[KC] all grab paths failed");
     return nil;
 }

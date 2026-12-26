@@ -13,18 +13,14 @@ jobs:
   build:
     name: Build IPA
     runs-on: macos-13
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
           xcodebuild -version
           xcodebuild -list -project KernelCacheGrab.xcodeproj
-
-      - name: Build (iphoneos, unsigned)
+      - name: Build
         run: |
           set -euo pipefail
           xcodebuild \
@@ -38,7 +34,6 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
-
       - name: Package IPA
         run: |
           set -euo pipefail
@@ -47,27 +42,23 @@ jobs:
           STAGE="$RUNNER_TEMP/ipa"
           mkdir -p "$STAGE/Payload"
           cp -R "$APP" "$STAGE/Payload/"
-          cd "$STAGE"
-          zip -r "$RUNNER_TEMP/KernelCacheGrab.ipa" Payload
+          (cd "$STAGE" && zip -r "$RUNNER_TEMP/KernelCacheGrab.ipa" Payload)
           ls -la "$RUNNER_TEMP/KernelCacheGrab.ipa"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: KernelCacheGrab-IPA
           path: ${{ runner.temp }}/KernelCacheGrab.ipa
           retention-days: 14
-
-      - name: Create GitHub Release
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           name: KernelCacheGrab ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           body: |
-            Unsigned IPA (CI). Install via Live Container / TrollStore / AltStore / signer.
-            On device: network required. Link libgrabkernel2 for real kernelcache download.
+            IPA with libgrabkernel2 + partial.
+            Install via Live Container / TrollStore / signer.
+            Needs network for Apple CDN download.
           files: ${{ runner.temp }}/KernelCacheGrab.ipa
-          draft: false
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

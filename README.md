@@ -1,22 +1,19 @@
 # KernelCache Grab
 
-Простое iOS-приложение: на телефоне читает `hw.machine` + `kern.osversion` и качает **точный** kernelcache с CDN Apple (libgrabkernel2).
+iOS app that downloads the **exact** kernelcache for the running device from Apple CDN.
 
-Файл: `Library/Caches/KernelCacheGrab/kernelcache`
+Includes **libgrabkernel2** + **partial** (no stubs).
 
-## Важно
+Works in **Live Container** / sideloaded IPA.
 
-Это не дамп из NAND. Это скачивание того же билда firmware, что стоит на устройстве.
+## Usage
 
-## Сборка
+1. Install IPA (Live Container / TrollStore / signer)
+2. Open app → **Скачать kernelcache**
+3. File: `Library/Caches/KernelCacheGrab/kernelcache`
 
-1. Добавь **libgrabkernel2** (+ `partial`) в target — без них кнопка покажет ошибку.
-2. Bridging header: `KernelCacheApp/Bridging-Header.h`
-3. Исходники: `KernelCacheApp/*` + `Sources/*`
-4. Сеть на устройстве обязательна.
+Needs **network**.
 
-## API
+## CI
 
-```objc
-NSString *path = kc_auto_fetch_kernelcache();
-```
+Push to `main` → builds IPA → artifact + GitHub Release.
