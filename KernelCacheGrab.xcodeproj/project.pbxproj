@@ -1,0 +1,60 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		A1 /* KernelCacheApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1; };
+		A2 /* KernelCacheView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2; };
+		A3 /* kernelcache.m in Sources */ = {isa = PBXBuildFile; fileRef = F3; };
+		F1 /* KernelCacheApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelCacheApp.swift; sourceTree = "<group>"; };
+		F2 /* KernelCacheView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelCacheView.swift; sourceTree = "<group>"; };
+		F3 /* kernelcache.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = kernelcache.m; sourceTree = "<group>"; };
+		F4 /* kernelcache.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = kernelcache.h; sourceTree = "<group>"; };
+		F5 /* Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Bridging-Header.h"; sourceTree = "<group>"; };
+		F6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F7 /* KernelCacheGrab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KernelCacheGrab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		G1 = {isa = PBXGroup; children = (G2, G3, G4); sourceTree = "<group>"; };
+		G2 /* KernelCacheApp */ = {isa = PBXGroup; children = (F1, F2, F5, F6); path = KernelCacheApp; sourceTree = "<group>"; };
+		G3 /* Sources */ = {isa = PBXGroup; children = (F3, F4); path = Sources; sourceTree = "<group>"; };
+		G4 /* Products */ = {isa = PBXGroup; children = (F7); name = Products; sourceTree = "<group>"; };
+		T1 /* KernelCacheGrab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C3;
+			buildPhases = (P1,);
+			buildRules = ();
+			dependencies = ();
+			name = KernelCacheGrab;
+			productName = KernelCacheGrab;
+			productReference = F7;
+			productType = "com.apple.product-type.application";
+		};
+		P1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A1, A2, A3);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		PJ /* Project object */ = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 1500; };
+			buildConfigurationList = C1;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = G1;
+			productRefGroup = G4;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (T1);
+		};
+		C1 = {isa = XCConfigurationList; buildConfigurations = (BC1, BC2); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		C3 = {isa = XCConfigurationList; buildConfigurations = (BC3, BC4); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		BC1 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; ONLY_ACTIVE_ARCH = YES; SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		BC2 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; }; name = Release; };
+		BC3 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/Sources", "$(PROJECT_DIR)/KernelCacheApp"); INFOPLIST_FILE = KernelCacheApp/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.kernelcache.grab; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_OBJC_BRIDGING_HEADER = "KernelCacheApp/Bridging-Header.h"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		BC4 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/Sources", "$(PROJECT_DIR)/KernelCacheApp"); INFOPLIST_FILE = KernelCacheApp/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.kernelcache.grab; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_OBJC_BRIDGING_HEADER = "KernelCacheApp/Bridging-Header.h"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+	};
+	rootObject = PJ;
+}
