@@ -1,19 +1,25 @@
 # KernelCache Grab
 
-iOS app that downloads the **exact** kernelcache for the running device from Apple CDN.
+Скачивает **точный** kernelcache для текущего device/build с CDN Apple.
 
-Includes **libgrabkernel2** + **partial** (no stubs).
+## Зависимости
 
-Works in **Live Container** / sideloaded IPA.
+- [libgrabkernel2](https://github.com/alfiecg24/libgrabkernel2)
+- [partial](https://github.com/dhinakg/partial)
 
-## Usage
+CI и `scripts/prepare_deps.sh` клонируют их автоматически.
 
-1. Install IPA (Live Container / TrollStore / signer)
-2. Open app → **Скачать kernelcache**
-3. File: `Library/Caches/KernelCacheGrab/kernelcache`
+## Live Container
 
-Needs **network**.
+Да — unsigned IPA + сеть. Файл в Caches контейнера приложения.
+
+## Сборка локально
+
+```bash
+./scripts/prepare_deps.sh
+# open KernelCacheGrab.xcodeproj, add third_party/*.m to target if needed
+```
 
 ## CI
 
-Push to `main` → builds IPA → artifact + GitHub Release.
+Push → IPA → artifact + **GitHub Release**.
